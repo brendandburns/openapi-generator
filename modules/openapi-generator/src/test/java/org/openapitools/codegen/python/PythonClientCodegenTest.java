@@ -1556,7 +1556,7 @@ public class PythonClientCodegenTest {
                 "request: RequestSerialized",
                 "response_types_map: Dict[str, Optional[str]]",
                 "return self._get_pool().apply_async(call)",
-                "response_data.getheaders()");
+                "response_data.headers");
         TestUtils.assertFileNotContains(apiClient,
                 "def _get_openapi_to_dict(value: Any) -> Any:");
         assertFileContains(legacyHelpers,

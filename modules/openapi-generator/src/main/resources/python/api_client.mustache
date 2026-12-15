@@ -200,7 +200,7 @@ https://github.com/OpenAPITools/openapi-generator/blob/c84b949df1a9ec04ba75989cb
             return (
                 api_response.data,
                 api_response.status_code,
-                response_data.getheaders(),
+                response_data.headers,
             )
 
         if async_req:

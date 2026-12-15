@@ -5,9 +5,11 @@ import json
 import threading
 import unittest
 from typing import Any, Iterator
+from unittest.mock import patch
 
 import legacy_model_dict_client as client
 from legacy_model_dict_client.exceptions import NotFoundException
+from legacy_model_dict_client.rest import RESTResponse
 from pydantic import ValidationError
 
 
@@ -46,6 +48,16 @@ def _legacy_models_server() -> Iterator[str]:
 
 
 class TestLegacyModelDictionaries(unittest.TestCase):
+    def test_http_info_does_not_use_deprecated_getheaders(self) -> None:
+        with _legacy_models_server() as host:
+            config = client.Configuration(host=host, no_proxy="*")
+            with client.ApiClient(config) as api_client:
+                api = client.DefaultApi(api_client)
+                with patch.object(RESTResponse, "getheaders", side_effect=AssertionError):
+                    _, status, headers = api.list_legacy_models_with_http_info()
+                self.assertEqual(200, status)
+                self.assertEqual(headers.getlist("X-Test-Header"), ["legacy", "duplicate"])
+
     def setUp(self) -> None:
         self.nested = client.NestedModel(camel_case="nested")
         self.model = client.LegacyModel(
