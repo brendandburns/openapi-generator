@@ -508,6 +508,18 @@ public class PythonClientCodegen extends AbstractPythonCodegen implements Codege
         additionalProperties.put(CodegenConstants.API_PACKAGE, apiPackage);
     }
 
+    @Override
+    public void setParameterExampleValue(CodegenParameter parameter) {
+        String type = parameter.baseType == null ? parameter.dataType : parameter.baseType;
+        if (parameter.example == null && parameter.defaultValue == null
+                && ("name".equals(parameter.paramName) || "namespace".equals(parameter.paramName))
+                && !Boolean.TRUE.equals(parameter.isUuid)
+                && ("string".equalsIgnoreCase(type) || "str".equalsIgnoreCase(type))) {
+            parameter.example = parameter.paramName + "-example";
+        }
+        super.setParameterExampleValue(parameter);
+    }
+
     public boolean getUseOneOfDiscriminatorLookup() {
         return this.useOneOfDiscriminatorLookup;
     }

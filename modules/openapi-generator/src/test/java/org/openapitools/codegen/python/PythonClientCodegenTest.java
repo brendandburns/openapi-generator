@@ -49,6 +49,43 @@ import static org.openapitools.codegen.TestUtils.assertFileExists;
 
 public class PythonClientCodegenTest {
 
+    @Test
+    public void testNameAndNamespaceExamplePlaceholders() throws IOException {
+        PythonClientCodegen codegen = new PythonClientCodegen();
+        for (String name : List.of("name", "namespace")) {
+            CodegenParameter parameter = new CodegenParameter();
+            parameter.paramName = name;
+            parameter.baseType = "str";
+            codegen.setParameterExampleValue(parameter);
+            Assert.assertEquals(parameter.example, "'" + name + "-example'");
+
+            CodegenParameter explicit = new CodegenParameter();
+            explicit.paramName = name;
+            explicit.baseType = "str";
+            explicit.example = "explicit_value";
+            codegen.setParameterExampleValue(explicit);
+            Assert.assertEquals(explicit.example, "'explicit_value'");
+
+            CodegenParameter withDefault = new CodegenParameter();
+            withDefault.paramName = name;
+            withDefault.baseType = "str";
+            withDefault.defaultValue = "'default_value'";
+            codegen.setParameterExampleValue(withDefault);
+            Assert.assertEquals(withDefault.example, "'default_value'");
+        }
+        CodegenParameter uuid = new CodegenParameter();
+        uuid.paramName = "name";
+        uuid.baseType = "str";
+        uuid.isUuid = true;
+        codegen.setParameterExampleValue(uuid);
+        Assert.assertEquals(uuid.example, "UUID('38400000-8cf0-11bd-b23e-10b96e4ef00d')");
+
+        String output = generateFiles(codegen,
+                "src/test/resources/3_0/python/petstore-with-fake-endpoints-models-for-testing.yaml");
+        assertFileContains(Paths.get(output, "docs/PetApi.md"),
+                "# Replace this placeholder with a valid request body.");
+    }
+
     @DataProvider(name = "pythonPackagingOptions")
     public Object[][] pythonPackagingOptions() {
         List<Object[]> options = new ArrayList<>();
