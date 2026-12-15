@@ -49,6 +49,23 @@ import static org.openapitools.codegen.TestUtils.assertFileExists;
 
 public class PythonClientCodegenTest {
 
+    @Test
+    public void testClientDebugLoggingIsIsolated() throws IOException {
+        for (String library : List.of("urllib3", "asyncio", "httpx", "httpx2")) {
+            PythonClientCodegen codegen = new PythonClientCodegen();
+            codegen.setLibrary(library);
+            String output = generateFiles(codegen, "src/test/resources/3_0/generic.yaml");
+            Path configuration = Paths.get(output, "openapi_client/configuration.py");
+            assertFileContains(configuration, "def _new_logger() -> logging.Logger:",
+                    "logger.parent = logging.getLogger(\"openapi_client\")",
+                    "self.logger[\"package_logger\"].setLevel(logging.DEBUG if value else logging.NOTSET)");
+            TestUtils.assertFileNotContains(configuration,
+                    "HTTPConnection.debuglevel", "logging.getLogger(\"urllib3\")");
+            assertFileContains(Paths.get(output, "openapi_client/api_client.py"),
+                    "self.configuration.logger[\"package_logger\"].debug(\"HTTP %s request\", method)");
+        }
+    }
+
     @DataProvider(name = "pythonPackagingOptions")
     public Object[][] pythonPackagingOptions() {
         List<Object[]> options = new ArrayList<>();

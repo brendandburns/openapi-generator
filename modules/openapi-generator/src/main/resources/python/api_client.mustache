@@ -434,6 +434,7 @@ https://github.com/OpenAPITools/openapi-generator/blob/c84b949df1a9ec04ba75989cb
         :return: RESTResponse
         """
 
+        self.configuration.logger["package_logger"].debug("HTTP %s request", method)
         try:
             # perform request and return response
             response_data = {{#async}}await {{/async}}self.rest_client.request(
@@ -446,6 +447,9 @@ https://github.com/OpenAPITools/openapi-generator/blob/c84b949df1a9ec04ba75989cb
         except ApiException as e:
             raise e
 
+        self.configuration.logger["package_logger"].debug(
+            "HTTP %s response: %s", method, response_data.status
+        )
         return response_data
 
     def response_deserialize(

@@ -11,7 +11,6 @@
 
 
 import copy
-import http.client as httplib
 import logging
 from logging import FileHandler
 import multiprocessing
@@ -131,6 +130,16 @@ class HostSetting(TypedDict):
     variables: NotRequired[Dict[str, HostSettingVariable]]
 
 
+class _ClientLogger(logging.Logger):
+    def isEnabledFor(self, level: int) -> bool:
+        # Unregistered loggers are not included in logging's cache invalidation.
+        return (
+            not self.disabled
+            and self.manager.disable < level
+            and level >= self.getEffectiveLevel()
+        )
+
+
 class Configuration:
     """This class contains various settings of the API client.
 
@@ -179,6 +188,8 @@ class Configuration:
     :param socket_options: Options to pass down to the underlying urllib3 socket.
     :param datetime_format: Datetime format string for serialization.
     :param date_format: Date format string for serialization.
+    :param debug: Enable per-client request and response debug logging.
+      HTTP wire-level debugging must be configured separately.
 
     """
 
@@ -260,11 +271,9 @@ class Configuration:
         self.access_token = access_token
         """Access token
         """
-        self.logger = {}
+        self.logger = {"package_logger": self._new_logger()}
         """Logging Settings
         """
-        self.logger["package_logger"] = logging.getLogger("legacy_model_dict_client")
-        self.logger["urllib3_logger"] = logging.getLogger("urllib3")
         self.logger_format = '%(asctime)s %(levelname)s %(message)s'
         """Log format
         """
@@ -370,8 +379,8 @@ class Configuration:
                 continue
             if k not in ('logger', 'logger_file_handler'):
                 setattr(result, k, copy.deepcopy(v, memo))
-        # shallow copy of loggers
-        result.logger = copy.copy(self.logger)
+        result.logger = {"package_logger": self._new_logger()}
+        result.logger["package_logger"].setLevel(self.logger["package_logger"].level)
         # use setter to re-create the file handler (excluded from __dict__ copy)
         result.logger_file = self.logger_file
 
@@ -455,6 +464,12 @@ class Configuration:
         """
         return self.__debug
 
+    @staticmethod
+    def _new_logger() -> logging.Logger:
+        logger = _ClientLogger("legacy_model_dict_client")
+        logger.parent = logging.getLogger("legacy_model_dict_client")
+        return logger
+
     @debug.setter
     def debug(self, value: bool) -> None:
         """Debug status
@@ -463,19 +478,7 @@ class Configuration:
         :type: bool
         """
         self.__debug = value
-        if self.__debug:
-            # if debug status is True, turn on debug logging
-            for _, logger in self.logger.items():
-                logger.setLevel(logging.DEBUG)
-            # turn on httplib debug
-            httplib.HTTPConnection.debuglevel = 1
-        else:
-            # if debug status is False, turn off debug logging,
-            # setting log level to default `logging.WARNING`
-            for _, logger in self.logger.items():
-                logger.setLevel(logging.WARNING)
-            # turn off httplib debug
-            httplib.HTTPConnection.debuglevel = 0
+        self.logger["package_logger"].setLevel(logging.DEBUG if value else logging.NOTSET)
 
     @property
     def logger_format(self) -> str:

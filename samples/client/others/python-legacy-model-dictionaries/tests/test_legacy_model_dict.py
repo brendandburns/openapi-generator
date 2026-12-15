@@ -1,10 +1,15 @@
 from contextlib import contextmanager
+import copy
 import functools
+import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
+import logging
 import threading
 import unittest
 from typing import Any, Iterator
+from unittest.mock import patch
 
 import legacy_model_dict_client as client
 from legacy_model_dict_client.exceptions import NotFoundException
@@ -46,6 +51,53 @@ def _legacy_models_server() -> Iterator[str]:
 
 
 class TestLegacyModelDictionaries(unittest.TestCase):
+    def test_debug_does_not_change_global_or_other_client_logging(self) -> None:
+        package_logger = logging.getLogger("legacy_model_dict_client")
+        urllib3_logger = logging.getLogger("urllib3")
+        with (
+            patch.object(http.client.HTTPConnection, "debuglevel", 1),
+            patch.object(package_logger, "level", logging.WARNING),
+            patch.object(urllib3_logger, "level", logging.ERROR),
+        ):
+            first = client.Configuration(debug=True)
+            second = client.Configuration(debug=False)
+            cloned = copy.deepcopy(first)
+            cloned.debug = False
+
+            self.assertTrue(first.debug)
+            self.assertEqual(logging.DEBUG, first.logger["package_logger"].level)
+            self.assertEqual(logging.NOTSET, second.logger["package_logger"].level)
+            self.assertEqual(logging.NOTSET, cloned.logger["package_logger"].level)
+            self.assertEqual(1, http.client.HTTPConnection.debuglevel)
+            self.assertEqual(logging.WARNING, package_logger.level)
+            self.assertEqual(logging.ERROR, urllib3_logger.level)
+            self.assertFalse(second.logger["package_logger"].isEnabledFor(logging.DEBUG))
+            package_logger.setLevel(logging.DEBUG)
+            self.assertTrue(second.logger["package_logger"].isEnabledFor(logging.DEBUG))
+            package_logger.setLevel(logging.WARNING)
+            first.debug = False
+            self.assertFalse(first.logger["package_logger"].isEnabledFor(logging.DEBUG))
+            first.debug = True
+            self.assertTrue(first.logger["package_logger"].isEnabledFor(logging.DEBUG))
+
+    def test_debug_logs_only_requests_from_enabled_client(self) -> None:
+        with _legacy_models_server() as host:
+            enabled = client.Configuration(host=host, no_proxy="*", debug=True)
+            disabled = client.Configuration(host=host, no_proxy="*", debug=False)
+            enabled_output, disabled_output = io.StringIO(), io.StringIO()
+            for config, output in ((enabled, enabled_output), (disabled, disabled_output)):
+                logger = config.logger["package_logger"]
+                logger.propagate = False
+                logger.addHandler(logging.StreamHandler(output))
+            with patch.object(logging.getLogger("legacy_model_dict_client"), "level", logging.WARNING):
+                with client.ApiClient(enabled) as api_client:
+                    client.DefaultApi(api_client).list_legacy_models()
+                with client.ApiClient(disabled) as api_client:
+                    client.DefaultApi(api_client).list_legacy_models()
+            self.assertIn("HTTP GET request", enabled_output.getvalue())
+            self.assertIn("HTTP GET response: 200", enabled_output.getvalue())
+            self.assertEqual("", disabled_output.getvalue())
+
     def setUp(self) -> None:
         self.nested = client.NestedModel(camel_case="nested")
         self.model = client.LegacyModel(

@@ -365,6 +365,7 @@ class ApiClient:
         :return: RESTResponse
         """
 
+        self.configuration.logger["package_logger"].debug("HTTP %s request", method)
         try:
             # perform request and return response
             response_data = self.rest_client.request(
@@ -377,6 +378,9 @@ class ApiClient:
         except ApiException as e:
             raise e
 
+        self.configuration.logger["package_logger"].debug(
+            "HTTP %s response: %s", method, response_data.status
+        )
         return response_data
 
     def response_deserialize(

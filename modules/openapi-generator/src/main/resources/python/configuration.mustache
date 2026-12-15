@@ -7,7 +7,6 @@ import aiohttp
 import base64
 {{/async}}
 import copy
-import http.client as httplib
 import logging
 from logging import FileHandler
 {{^async}}
@@ -169,6 +168,16 @@ class HostSetting(TypedDict):
     variables: NotRequired[Dict[str, HostSettingVariable]]
 
 
+class _ClientLogger(logging.Logger):
+    def isEnabledFor(self, level: int) -> bool:
+        # Unregistered loggers are not included in logging's cache invalidation.
+        return (
+            not self.disabled
+            and self.manager.disable < level
+            and level >= self.getEffectiveLevel()
+        )
+
+
 class Configuration:
     """This class contains various settings of the API client.
 
@@ -244,6 +253,8 @@ class Configuration:
     :param socket_options: Options to pass down to the underlying urllib3 socket.
     :param datetime_format: Datetime format string for serialization.
     :param date_format: Date format string for serialization.
+    :param debug: Enable per-client request and response debug logging.
+      HTTP wire-level debugging must be configured separately.
 
 {{#hasAuthMethods}}
     :Example:
@@ -433,13 +444,9 @@ conf = {{{packageName}}}.Configuration(
         """The HTTP signing configuration
         """
 {{/hasHttpSignatureMethods}}
-        self.logger = {}
+        self.logger = {"package_logger": self._new_logger()}
         """Logging Settings
         """
-        self.logger["package_logger"] = logging.getLogger("{{packageName}}")
-        {{^async}}
-        self.logger["urllib3_logger"] = logging.getLogger("urllib3")
-        {{/async}}
         self.logger_format = '%(asctime)s %(levelname)s %(message)s'
         """Log format
         """
@@ -598,13 +605,15 @@ conf = {{{packageName}}}.Configuration(
 {{/asyncio}}
             setattr(result, k, copy.deepcopy(v, memo))
 
-        # Loggers and their handlers are process-global.
 {{#asyncio}}
         # Aiohttp retry, trace, and session extension objects may contain
         # event-loop state. Their containers are copied above, but the objects
         # remain caller-owned.
 {{/asyncio}}
-        result.logger = copy.copy(self.logger)
+        result.logger = {"package_logger": self._new_logger()}
+        result.logger["package_logger"].setLevel(self.logger["package_logger"].level)
+        for handler in self.logger["package_logger"].handlers:
+            result.logger["package_logger"].addHandler(handler)
         result.logger_file_handler = self.logger_file_handler
         result.logger_stream_handler = self.logger_stream_handler
 {{/useIndependentImplicitClients}}
@@ -617,8 +626,8 @@ conf = {{{packageName}}}.Configuration(
 {{/async}}
             if k not in ('logger', 'logger_file_handler'):
                 setattr(result, k, copy.deepcopy(v, memo))
-        # shallow copy of loggers
-        result.logger = copy.copy(self.logger)
+        result.logger = {"package_logger": self._new_logger()}
+        result.logger["package_logger"].setLevel(self.logger["package_logger"].level)
         # use setter to re-create the file handler (excluded from __dict__ copy)
         result.logger_file = self.logger_file
 {{/useIndependentImplicitClients}}
@@ -742,6 +751,12 @@ conf = {{{packageName}}}.Configuration(
         """
         return self.__debug
 
+    @staticmethod
+    def _new_logger() -> logging.Logger:
+        logger = _ClientLogger("{{packageName}}")
+        logger.parent = logging.getLogger("{{packageName}}")
+        return logger
+
     @debug.setter
     def debug(self, value: bool) -> None:
         """Debug status
@@ -750,19 +765,7 @@ conf = {{{packageName}}}.Configuration(
         :type: bool
         """
         self.__debug = value
-        if self.__debug:
-            # if debug status is True, turn on debug logging
-            for _, logger in self.logger.items():
-                logger.setLevel(logging.DEBUG)
-            # turn on httplib debug
-            httplib.HTTPConnection.debuglevel = 1
-        else:
-            # if debug status is False, turn off debug logging,
-            # setting log level to default `logging.WARNING`
-            for _, logger in self.logger.items():
-                logger.setLevel(logging.WARNING)
-            # turn off httplib debug
-            httplib.HTTPConnection.debuglevel = 0
+        self.logger["package_logger"].setLevel(logging.DEBUG if value else logging.NOTSET)
 
     @property
     def logger_format(self) -> str:
