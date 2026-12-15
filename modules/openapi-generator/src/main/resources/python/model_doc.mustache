@@ -11,6 +11,18 @@ Name | Type | Description | Notes
 {{#vars}}**{{#vendorExtensions.x-py-public-name-differs-from-storage}}{{vendorExtensions.x-py-public-name}}{{/vendorExtensions.x-py-public-name-differs-from-storage}}{{^vendorExtensions.x-py-public-name-differs-from-storage}}{{name}}{{/vendorExtensions.x-py-public-name-differs-from-storage}}** | {{#isPrimitiveType}}**{{dataType}}**{{/isPrimitiveType}}{{^isPrimitiveType}}[**{{dataType}}**]({{complexType}}.md){{/isPrimitiveType}} | {{description}} |{{#vendorExtensions.x-py-public-name-differs-from-storage}}{{^required}} [optional]{{/required}}{{#isReadOnly}} [readonly]{{/isReadOnly}}{{#defaultValue}} [default to {{{.}}}]{{/defaultValue}}{{/vendorExtensions.x-py-public-name-differs-from-storage}}{{^vendorExtensions.x-py-public-name-differs-from-storage}} {{^required}}[optional] {{/required}}{{#isReadOnly}}[readonly] {{/isReadOnly}}{{#defaultValue}}[default to {{{.}}}]{{/defaultValue}}{{/vendorExtensions.x-py-public-name-differs-from-storage}}
 {{/vars}}
 
+## Methods
+
+* `to_dict()`: convert an instance to a dictionary.
+* `to_json()`: convert an instance to a JSON string.
+* `to_str()`: return a human-readable representation.
+* `from_dict(value)`: construct an instance from a dictionary.
+* `from_json(value)`: construct an instance from a JSON string.
+{{#compatibleWithPythonLegacy}}
+
+`to_dict(serialize=True)` uses API field names; the default uses Python field names.
+{{/compatibleWithPythonLegacy}}
+
 ## Example
 
 ```python
@@ -21,7 +33,7 @@ json = "{}"
 # create an instance of {{classname}} from a JSON string
 {{#lambda.snakecase}}{{classname}}{{/lambda.snakecase}}_instance = {{classname}}.from_json(json)
 # print the JSON string representation of the object
-print({{classname}}.to_json())
+print({{#lambda.snakecase}}{{classname}}{{/lambda.snakecase}}_instance.to_json())
 
 # convert the object into a dict
 {{#lambda.snakecase}}{{classname}}{{/lambda.snakecase}}_dict = {{#lambda.snakecase}}{{classname}}{{/lambda.snakecase}}_instance.to_dict()

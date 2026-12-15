@@ -49,6 +49,21 @@ import static org.openapitools.codegen.TestUtils.assertFileExists;
 
 public class PythonClientCodegenTest {
 
+    @Test
+    public void testModelMethodDocumentation() throws IOException {
+        PythonClientCodegen codegen = new PythonClientCodegen();
+        codegen.additionalProperties().put(
+                PythonClientCodegen.COMPATIBLE_WITH_PYTHON_LEGACY, true);
+        String output = generateFiles(codegen,
+                "src/test/resources/3_0/python/legacy-model-dictionaries.yaml");
+        Path doc = Paths.get(output, "docs/LegacyModel.md");
+        assertFileContains(doc, "## Methods",
+                "`to_dict()`", "`to_json()`", "`to_str()`", "`from_dict(value)`",
+                "`from_json(value)`", "`to_dict(serialize=True)`",
+                "print(legacy_model_instance.to_json())");
+        TestUtils.assertFileNotContains(doc, "print(LegacyModel.to_json())");
+    }
+
     @DataProvider(name = "pythonPackagingOptions")
     public Object[][] pythonPackagingOptions() {
         List<Object[]> options = new ArrayList<>();
