@@ -5,9 +5,11 @@ import json
 import threading
 import unittest
 from typing import Any, Iterator
+from types import SimpleNamespace
 
 import legacy_model_dict_client as client
 from legacy_model_dict_client.exceptions import NotFoundException
+from legacy_model_dict_client.rest import RESTResponse
 from pydantic import ValidationError
 
 
@@ -46,6 +48,32 @@ def _legacy_models_server() -> Iterator[str]:
 
 
 class TestLegacyModelDictionaries(unittest.TestCase):
+    def test_string_response_without_content_type_preserves_json_shaped_text(self) -> None:
+        with client.ApiClient() as api_client:
+            for text in ('{"with":null,"and":true}\n', '"quoted"', "null", "42", "plain"):
+                with self.subTest(text=text):
+                    response = RESTResponse(SimpleNamespace(
+                        status=200, reason="OK", headers={}, data=text.encode()
+                    ))
+                    response.read()
+                    result = api_client.response_deserialize(response, {"200": "str"})
+                    self.assertEqual(text, result.data)
+                    self.assertEqual(text, api_client.deserialize(text, str, None))
+                    self.assertEqual(text, api_client.deserialize(text, "Optional[str]", None))
+
+            self.assertEqual(
+                {"key": "value"},
+                api_client.deserialize('{"key":"value"}', "Dict[str, str]", None),
+            )
+            self.assertEqual("quoted", api_client.deserialize('"quoted"', "str", "application/json"))
+            self.assertEqual('"quoted"', api_client.deserialize('"quoted"', "str", "text/plain"))
+
+        with client.ApiClient(client.Configuration(
+            deserialize_untyped_strings_as_json=True
+        )) as api_client:
+            self.assertEqual("quoted", api_client.deserialize('"quoted"', "str", None))
+            self.assertEqual("{'key': None}", api_client.deserialize('{"key":null}', "str", None))
+
     def setUp(self) -> None:
         self.nested = client.NestedModel(camel_case="nested")
         self.model = client.LegacyModel(

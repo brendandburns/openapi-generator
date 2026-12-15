@@ -499,6 +499,9 @@ class ApiClient:
     def deserialize(self, response_text: str, response_type: Union[str, object], content_type: Optional[str]):
         """Deserializes response into an object.
 
+        Without a Content-Type, string responses are treated as text by
+        default. Configuration can restore the legacy JSON-guessing behavior.
+
         :param response: RESTResponse object to be deserialized.
         :param response_type: class literal for
             deserialized object, or string of class name.
@@ -508,7 +511,11 @@ class ApiClient:
         """
 
         # fetch data from response object
-        if content_type is None:
+        if (content_type is None
+                and response_type in (str, "str", "Optional[str]")
+                and not self.configuration.deserialize_untyped_strings_as_json):
+            data = response_text
+        elif content_type is None:
             try:
                 data = json.loads(response_text)
             except ValueError:

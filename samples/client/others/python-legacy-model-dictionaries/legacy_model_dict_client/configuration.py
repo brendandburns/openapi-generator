@@ -179,6 +179,8 @@ class Configuration:
     :param socket_options: Options to pass down to the underlying urllib3 socket.
     :param datetime_format: Datetime format string for serialization.
     :param date_format: Date format string for serialization.
+    :param deserialize_untyped_strings_as_json: Restore legacy JSON guessing
+      for string responses without a Content-Type header.
 
     """
 
@@ -217,6 +219,7 @@ class Configuration:
         date_format: str="%Y-%m-%d",
         *,
         debug: Optional[bool] = None,
+        deserialize_untyped_strings_as_json: bool = False,
     ) -> None:
         """Constructor
         """
@@ -234,6 +237,7 @@ class Configuration:
         self.ignore_operation_servers = ignore_operation_servers
         """Ignore operation servers
         """
+        self.deserialize_untyped_strings_as_json = deserialize_untyped_strings_as_json
         self.temp_folder_path = None
         """Temp file folder for downloading files
         """

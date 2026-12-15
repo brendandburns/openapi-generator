@@ -49,6 +49,17 @@ import static org.openapitools.codegen.TestUtils.assertFileExists;
 
 public class PythonClientCodegenTest {
 
+    @Test
+    public void testUntypedStringResponseRendering() throws IOException {
+        PythonClientCodegen codegen = new PythonClientCodegen();
+        String output = generateFiles(codegen, "src/test/resources/3_0/generic.yaml");
+        assertFileContains(Paths.get(output, "openapi_client/api_client.py"),
+                "and response_type in (str, \"str\", \"Optional[str]\")",
+                "and not self.configuration.deserialize_untyped_strings_as_json):");
+        assertFileContains(Paths.get(output, "openapi_client/configuration.py"),
+                "deserialize_untyped_strings_as_json: bool = False");
+    }
+
     @DataProvider(name = "pythonPackagingOptions")
     public Object[][] pythonPackagingOptions() {
         List<Object[]> options = new ArrayList<>();
