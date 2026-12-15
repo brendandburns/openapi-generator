@@ -5,6 +5,7 @@ import json
 import threading
 import unittest
 from typing import Any, Iterator
+from unittest.mock import patch
 
 import legacy_model_dict_client as client
 from legacy_model_dict_client.exceptions import NotFoundException
@@ -46,6 +47,32 @@ def _legacy_models_server() -> Iterator[str]:
 
 
 class TestLegacyModelDictionaries(unittest.TestCase):
+    def test_invalid_default_request_timeout_is_rejected(self) -> None:
+        config = client.Configuration(request_timeout=1)
+        invalid_values: list[Any] = [0, -1, True, "1", (1,), (1, 0), (1, False), [1, 2]]
+        for value in invalid_values:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                config.request_timeout = value
+            self.assertEqual(1, config.request_timeout)
+
+    def test_default_request_timeout_and_per_call_override(self) -> None:
+        with _legacy_models_server() as host:
+            configuration = client.Configuration(
+                host=host, no_proxy="*", request_timeout=(1, 2)
+            )
+            with client.ApiClient(configuration) as api_client:
+                api = client.DefaultApi(api_client)
+                with patch.object(
+                    api_client.rest_client, "request", wraps=api_client.rest_client.request
+                ) as request:
+                    api.list_legacy_models()
+                    self.assertEqual((1, 2), request.call_args.kwargs["_request_timeout"])
+                    api.list_legacy_models(_request_timeout=3)
+                    self.assertEqual(3, request.call_args.kwargs["_request_timeout"])
+                    configuration.request_timeout = None
+                    api.list_legacy_models()
+                    self.assertIsNone(request.call_args.kwargs["_request_timeout"])
+
     def setUp(self) -> None:
         self.nested = client.NestedModel(camel_case="nested")
         self.model = client.LegacyModel(

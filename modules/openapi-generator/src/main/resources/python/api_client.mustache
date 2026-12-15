@@ -434,6 +434,9 @@ https://github.com/OpenAPITools/openapi-generator/blob/c84b949df1a9ec04ba75989cb
         :return: RESTResponse
         """
 
+        if _request_timeout is None:
+            _request_timeout = self.configuration.request_timeout
+
         try:
             # perform request and return response
             response_data = {{#async}}await {{/async}}self.rest_client.request(

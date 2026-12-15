@@ -49,6 +49,29 @@ import static org.openapitools.codegen.TestUtils.assertFileExists;
 
 public class PythonClientCodegenTest {
 
+    @Test
+    public void testDefaultRequestTimeoutRendering() throws IOException {
+        for (String library : List.of("urllib3", "asyncio", "httpx", "httpx2")) {
+            PythonClientCodegen codegen = new PythonClientCodegen();
+            codegen.setLibrary(library);
+            String output = generateFiles(codegen, "src/test/resources/3_0/generic.yaml");
+            assertFileContains(Paths.get(output, "openapi_client/configuration.py"),
+                    "request_timeout: Optional[Union[float, Tuple[float, float]]] = None",
+                    "self.request_timeout = request_timeout");
+            assertFileContains(Paths.get(output, "openapi_client/api_client.py"),
+                    "if _request_timeout is None:\n            _request_timeout = self.configuration.request_timeout");
+            if ("asyncio".equals(library)) {
+                assertFileContains(Paths.get(output, "openapi_client/rest.py"),
+                        "timeout = aiohttp.ClientTimeout(",
+                        "connect=_request_timeout[0], sock_read=_request_timeout[1]");
+            } else if (library.startsWith("httpx")) {
+                assertFileContains(Paths.get(output, "openapi_client/rest.py"),
+                        "timeout = " + library + ".Timeout(",
+                        "None, connect=_request_timeout[0], read=_request_timeout[1]");
+            }
+        }
+    }
+
     @DataProvider(name = "pythonPackagingOptions")
     public Object[][] pythonPackagingOptions() {
         List<Object[]> options = new ArrayList<>();

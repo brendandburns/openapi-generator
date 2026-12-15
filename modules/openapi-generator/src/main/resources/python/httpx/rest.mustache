@@ -116,7 +116,12 @@ class RESTClientObject:
 
         post_params = post_params or {}
         headers = {{httpxModule}}.Headers(headers or {})
-        timeout = _request_timeout or 5 * 60
+        if isinstance(_request_timeout, tuple) and len(_request_timeout) == 2:
+            timeout = {{httpxModule}}.Timeout(
+                None, connect=_request_timeout[0], read=_request_timeout[1]
+            )
+        else:
+            timeout = _request_timeout or 5 * 60
 
         if 'Content-Type' not in headers:
             headers['Content-Type'] = 'application/json'
