@@ -2,13 +2,16 @@ from contextlib import contextmanager
 import functools
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import ssl
 import threading
 import unittest
 from typing import Any, Iterator
+from unittest.mock import patch
 
 import legacy_model_dict_client as client
 from legacy_model_dict_client.exceptions import NotFoundException
 from pydantic import ValidationError
+import urllib3
 
 
 class _LegacyModelsHandler(BaseHTTPRequestHandler):
@@ -46,6 +49,47 @@ def _legacy_models_server() -> Iterator[str]:
 
 
 class TestLegacyModelDictionaries(unittest.TestCase):
+    def test_strict_ssl_opt_out_preserves_certificate_verification(self) -> None:
+        default = client.ApiClient(client.Configuration(no_proxy="*"))
+        self.assertNotIn("ssl_context", default.rest_client.pool_manager.connection_pool_kw)
+
+        config = client.Configuration(
+            no_proxy="*", disable_strict_ssl_verification=True
+        )
+        create_context = urllib3.util.ssl_.create_urllib3_context
+
+        def strict_context():
+            context = create_context()
+            context.verify_flags |= ssl.VERIFY_X509_STRICT
+            return context
+
+        with patch("urllib3.util.ssl_.create_urllib3_context", side_effect=strict_context):
+            api_client = client.ApiClient(config)
+        pool_args = api_client.rest_client.pool_manager.connection_pool_kw
+        self.assertEqual(0, pool_args["ssl_context"].verify_flags & ssl.VERIFY_X509_STRICT)
+        self.assertEqual(ssl.CERT_REQUIRED, pool_args["cert_reqs"])
+        self.assertNotEqual(False, pool_args.get("assert_hostname"))
+        default.close()
+        api_client.close()
+
+    def test_strict_ssl_opt_out_loads_only_the_expected_ca_roots(self) -> None:
+        with patch.object(ssl.SSLContext, "load_default_certs", autospec=True) as load:
+            with client.ApiClient(client.Configuration(
+                no_proxy="*", disable_strict_ssl_verification=True
+            )):
+                load.assert_called_once()
+            load.reset_mock()
+            with client.ApiClient(client.Configuration(
+                no_proxy="*", disable_strict_ssl_verification=True,
+                ssl_ca_cert="/custom/ca.pem"
+            )):
+                load.assert_not_called()
+            with client.ApiClient(client.Configuration(
+                no_proxy="*", disable_strict_ssl_verification=True,
+                ca_cert_data="custom-ca"
+            )):
+                load.assert_not_called()
+
     def setUp(self) -> None:
         self.nested = client.NestedModel(camel_case="nested")
         self.model = client.LegacyModel(

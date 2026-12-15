@@ -160,6 +160,8 @@ class Configuration:
       values before.
     :param verify_ssl: bool - Set this to false to skip verifying SSL certificate
       when calling API from https server.
+    :param disable_strict_ssl_verification: Disable strict X.509 validation
+      without disabling certificate or hostname verification.
     :param ssl_ca_cert: str - the path to a file of concatenated CA certificates
       in PEM format.
     :param retries: int | urllib3.util.retry.Retry - Retry configuration.
@@ -217,6 +219,7 @@ class Configuration:
         date_format: str="%Y-%m-%d",
         *,
         debug: Optional[bool] = None,
+        disable_strict_ssl_verification: bool = False,
     ) -> None:
         """Constructor
         """
@@ -289,6 +292,8 @@ class Configuration:
            Set this to false to skip verifying SSL certificate when calling API
            from https server.
         """
+        self.disable_strict_ssl_verification = disable_strict_ssl_verification
+        """Disable strict X.509 checks without disabling certificate verification."""
         self.ssl_ca_cert = ssl_ca_cert
         """Set this to customize the certificate file to verify the peer.
         """

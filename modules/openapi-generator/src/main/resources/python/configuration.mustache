@@ -202,6 +202,10 @@ class Configuration:
       values before.
     :param verify_ssl: bool - Set this to false to skip verifying SSL certificate
       when calling API from https server.
+{{^async}}
+    :param disable_strict_ssl_verification: Disable strict X.509 validation
+      without disabling certificate or hostname verification.
+{{/async}}
     :param ssl_ca_cert: str - the path to a file of concatenated CA certificates
       in PEM format.
 {{#asyncio}}
@@ -383,6 +387,9 @@ conf = {{{packageName}}}.Configuration(
         date_format: str="{{{dateFormat}}}",
         *,
         debug: Optional[bool] = None,
+{{^async}}
+        disable_strict_ssl_verification: bool = False,
+{{/async}}
     ) -> None:
         """Constructor
         """
@@ -464,6 +471,10 @@ conf = {{{packageName}}}.Configuration(
            Set this to false to skip verifying SSL certificate when calling API
            from https server.
         """
+{{^async}}
+        self.disable_strict_ssl_verification = disable_strict_ssl_verification
+        """Disable strict X.509 checks without disabling certificate verification."""
+{{/async}}
         self.ssl_ca_cert = ssl_ca_cert
         """Set this to customize the certificate file to verify the peer.
         """

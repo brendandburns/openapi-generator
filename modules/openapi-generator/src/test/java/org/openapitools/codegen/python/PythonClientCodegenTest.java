@@ -49,6 +49,19 @@ import static org.openapitools.codegen.TestUtils.assertFileExists;
 
 public class PythonClientCodegenTest {
 
+    @Test
+    public void testDisableStrictX509Rendering() throws IOException {
+        PythonClientCodegen codegen = new PythonClientCodegen();
+        String output = generateFiles(codegen, "src/test/resources/3_0/generic.yaml");
+        assertFileContains(Paths.get(output, "openapi_client/configuration.py"),
+                "disable_strict_ssl_verification: bool = False",
+                "self.disable_strict_ssl_verification = disable_strict_ssl_verification");
+        assertFileContains(Paths.get(output, "openapi_client/rest.py"),
+                "if configuration.disable_strict_ssl_verification:",
+                "ssl_context.verify_flags &= ~ssl.VERIFY_X509_STRICT",
+                "pool_args[\"ssl_context\"] = ssl_context");
+    }
+
     @DataProvider(name = "pythonPackagingOptions")
     public Object[][] pythonPackagingOptions() {
         List<Object[]> options = new ArrayList<>();

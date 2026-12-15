@@ -129,6 +129,13 @@ class RESTClientObject:
             "key_file": configuration.key_file,
             "ca_cert_data": configuration.ca_cert_data,
         }
+        if configuration.disable_strict_ssl_verification:
+            ssl_context = urllib3.util.ssl_.create_urllib3_context()
+            if hasattr(ssl, "VERIFY_X509_STRICT"):
+                ssl_context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+            if not configuration.ssl_ca_cert and not configuration.ca_cert_data:
+                ssl_context.load_default_certs()
+            pool_args["ssl_context"] = ssl_context
         if configuration.assert_hostname is not None:
             pool_args['assert_hostname'] = (
                 configuration.assert_hostname
